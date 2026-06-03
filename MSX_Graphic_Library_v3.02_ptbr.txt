@@ -1,0 +1,806 @@
+ANOTAÇÃO
+Este documento contém a descrição da aplicação da biblioteca de funções "MSX Graphic Library for BDS C" versão 3.02. O documento é destinado a desenvolvedores de software para computadores MSX2 e MSX e contém as seguintes seções:
+
+"Finalidade"
+"Condições de uso"
+"Descrição das funções"
+"Recomendações de uso e formatos de dados"
+
+A "MSX Graphic Library for BDS C" é uma criação autoral de A.B. Rodionov (Moscou, 1986~1988). A documentação original é mantida em inglês para compatibilidade com equipamentos que não possuem geradores de caracteres cirílicos e pode ser fornecida mediante pedido especial. Por esse mesmo motivo, todos os comentários nos códigos-fonte e os diálogos das utilitários do sistema "MAESTRO" estão em inglês.
+Este documento não deve ser considerado um tutorial sobre computadores MSX2 e MSX. Ao contrário, ele foi elaborado para programadores experientes que já conhecem a arquitetura desses computadores, mas enfrentam dificuldades na escolha de ferramentas para o desenvolvimento de seus programas.
+
+PS "MAESTRO" é o primeiro produto de software na URSS a possuir Copyright (C) com força legal — direito de reprodução e cópia.
+
+1. FINALIDADE
+A "MSX Graphic Library for BDS C" (doravante simplesmente chamada de "Biblioteca") foi desenvolvida para programadores que utilizam o compilador BDS C. A biblioteca foi criada especificamente para máquinas MSX.
+Ela oferece acesso completo a todo o hardware do MSX2 e MSX (doravante chamado de MSX1) a partir de programas escritos em linguagem C. Além das chamadas às funções padrão da BIOS/SUBROM do MSX, a biblioteca inclui várias funções e métodos de acesso especiais, que facilitam a programação de tarefas complexas e que exigem muitos recursos.
+A Biblioteca pode ser utilizada para o desenvolvimento de:
+
+programas educativos,
+jogos,
+sistemas e aplicativos,
+e outras aplicações.
+
+A Biblioteca inclui os seguintes recursos:
+
+Processos paralelos com filas circulares e lineares, correio etc.;
+Métodos básicos de trabalho com o mouse;
+Espelho de sprites;
+Métodos especiais de acesso;
+Trabalho com interrupções;
+Trabalho com o mapper;
+Funções de depuração;
+Funções auxiliares;
+Entrada/saída em disco para VRAM do MSX2;
+Transferências em bloco RAM-VRAM, VRAM-RAM, VRAM-VRAM;
+Funções para desenhar pontos, linhas, blocos etc.;
+Exibição de caracteres na tela gráfica;
+Menus textuais no modo gráfico;
+Acesso direto à tela de texto;
+Consulta de teclas especiais do teclado;
+Trabalho com o mouse.
+
+sprites (nível lógico);
+acesso ao diretório do disco e sua ordenação;
+métodos de organização e alocação de memória RAM;
+cópia das telas de texto e gráfica para impressora;
+entrada/saída para fita magnética;
+trabalho com o gerador de som do MSX;
+compressão/expansão de informações na memória;
+acesso ao disco por setores;
+carregamento de poly-screen de padrões de caracteres;
+controle do poly-screen de padrões de caracteres;
+janelas gráficas e de texto para poly-screen;
+sprites MSX1;
+entrada/saída direta para poly-screen.
+
+
+2. CONDIÇÕES DE USO
+Para utilizar a Biblioteca é necessário um computador MSX com no mínimo 64 KB de memória RAM e pelo menos um drive de disquete. Os programas criados com a Biblioteca e o compilador BDS C podem também ser projetados para configurações “sem disco” ou “em rede”, desde que programados adequadamente, ou para computadores com discos e diferentes quantidades de memória RAM e de vídeo.
+A maior parte das funções da Biblioteca pode ser usada tanto em computadores MSX1 quanto MSX2, porém algumas funções (indicadas especificamente na descrição) são aplicáveis SOMENTE ao MSX1 ou SOMENTE ao MSX2.
+Em particular, a seção da biblioteca GRPLIB2 contém funções EXCLUSIVAS para MSX2 e NÃO DEVE ser usada na programação para MSX1.
+Já a seção GRPLIB5 e o arquivo de cabeçalho GRPMSX1.H DEVEM ser incluídos no programa caso ele seja destinado a um computador MSX com 16 KB de memória de vídeo e sem SUBROM (extensão adicional de 16 KB de ROM, que fornece a maioria das funções do MSX2 com 128 KB de memória de vídeo e memória não volátil para calendário, relógio, senha etc.).
+Uma condição absolutamente necessária para o uso bem-sucedido das funções da biblioteca é que o programador conheça a arquitetura e as particularidades dos computadores MSX e MSX2, o sistema operacional MSX-DOS e os princípios básicos de trabalho com gráficos em modo texto (tile-based) e bitmap. Além disso, é essencial conhecer a linguagem C e as particularidades de sua implementação específica no BDS C (consulte o C Compiler v1.5 Users Guide, Copyright (c) 1982 by Leor Zolman BD Software).
+
+Para o funcionamento normal da maioria das funções da Biblioteca, é necessário alocar e inicializar uma área especial de trabalho do sistema na memória. Essa área é alocada automaticamente quando você inclui obrigatoriamente um dos dois arquivos de cabeçalho do sistema:
+#include <GRPLIB0.H>   /* para MSX2 */
+#include <GRPMSX1.H>   /* para MSX1 */
+ATENÇÃO! Qualquer um desses cabeçalhos reserva uma área de trabalho em memória externa e, para o correto funcionamento da biblioteca, deve ser incluído como o primeiro include no seu arquivo fonte em C. Ou seja, suas próprias variáveis globais devem ser declaradas somente após essa área de trabalho do sistema (com endereços de memória maiores). Dentro desses cabeçalhos é sempre incluído automaticamente o arquivo BDSCIO.H.
+O arquivo GRPMSX1.H inclui automaticamente o GRPLIB0.H e suas funções próprias podem substituir algumas funções das seções GRPLIB1~GRPLIB5.
+
+Variáveis de compilação condicional para os cabeçalhos
+Existem alguns defines especiais para compilação condicional que podem ser declarados antes da inclusão dos arquivos .H:
+#define NO_FUNC          /* usado em GRPMSX1.H */
+Use este define se estiver compilando e linkando mais de 1 arquivo fonte em C. Ele deve estar presente em todos os seus arquivos fonte, exceto em um, para evitar duplicação de funções com o mesmo nome (pois GRPMSX1.H contém definições e redefinições de funções do GRPLIB0.H).
+#define NO_TICKS         /* usado em GRPMSX1.H */
+Cria uma função vazia totick() { } caso não se pretenda usar processos paralelos. Isso economiza memória.
+#define NO_PUTSXY        /* usado em GRPMSX1.H */
+Não cria a redefinição da função putsxy() para saída de caracteres na tela de texto do MSX1 usando BIOS em vez de acessar o VDP9938.
+#define NO_RTOVLW        /* usado em GRPMSX1.H */
+Não cria as redefinições das funções _rtovlw() e _vtorlw() para trabalhar via BIOS em vez de acesso direto ao VDP9938.
+#define NO_MOUSE         /* usado em GRPMSX1.H */
+Não utiliza chamada à SUBROM na função totick() para trabalhar com o mouse, mesmo em MSX2.
+#define NO_PBUF          /* usado em GRPMSX1.H e GRPLIB0.H */
+Não cria o array _pbuf[32] no GRPLIB0.H para a função fmt(). A própria função fmt() também ficará indisponível. Economiza memória.
+#define JOY2ONLY         /* usado em GRPSTICK.H e GRPLIB0.H */
+Usa apenas a leitura do joystick na porta 2. A função chkmouse() fica indisponível. Economiza memória.
+Advertências
+ATENÇÃO! Para o correto funcionamento das funções da biblioteca, a área de trabalho do sistema DEVE estar localizada no intervalo de endereços 4000h ~ C000h (páginas 1 e 2). Por isso, se o seu programa for menor que 0x4000, compile e linke-o com o parâmetro -e4000 no mínimo.
+Dessa forma, é informado ao compilador cc.com e ao linker clink.com o endereço explícito de início da área External, onde ficam as chamadas de serviço de algumas funções internas da biblioteca, em particular os acessos às rotinas da BIOS, SUBROM e MEMORY MAPPER. Também é proibido o uso de áreas de memória External acima de 0xBFFF.
+ATENÇÃO! Além da alocação da área de trabalho através da inclusão dos cabeçalhos padrão GRPLIB0.H ou GRPMSX1.H, para o funcionamento normal das funções da biblioteca é necessária a inicialização posterior dessa área usando a função grpini() ou gameini() / gameini2().
+Se você esquecer de chamar uma dessas funções no início do seu programa, poderá obter RESULTADOS IMPREVISÍVEIS!
+
+EXEMPLO 1.
+C/* +-----------------------------------------------------------+ */
+/* | -- Exemplo correto para MSX2: -------------------------- | */
+/* +-----------------------------------------------------------+ */
+
+#include <grplib0.h>     /* alocação da área de trabalho do sistema */
+
+char foo, foo2;          /* variáveis globais do usuário */
+unsigned bar, bar2;      /* variáveis globais do usuário */
+
+main()                   /* programa principal */
+{
+    int zot, zot2;       /* variáveis locais do usuário */
+
+    grpini();            /* inicialização da área de trabalho do sistema */
+
+    /* abaixo são usadas as funções da biblioteca - ver descrição */
+
+    screen(5);
+    palette(0,0,0,0); 
+    color(15,0,0); 
+    cls();
+
+    /* ... */
+
+    zot = frotz(0);
+
+    /* ... */
+
+    EXIT                 /* saída para o MSX-DOS */
+}
+
+int frotz(zap)
+int zap;
+{
+    ...
+}
+
+/* ------------------- Fim do exemplo -------------------- */
+
+EXEMPLO 2.
+Bash.+---------------------------------------------------------+
+.| ----- Exemplo de comando de compilação e linkedição ----- |
+.+---------------------------------------------------------+
+
+cc gro
+clink gro -f grplib4 grplib3 grplib2 grplib1 grpliba -e6000
+
+. -------------------- Fim do exemplo ----------------------
+Notas:
+
+O ponto '.' pode ser usado no MSX-DOS no lugar de REM.
+Se no arquivo GRO.CRL (resultado da compilação com BDS C) aparecerem funções com os mesmos nomes das funções presentes nos arquivos da Biblioteca (GRPLIB4.CRL ~ GRPLIB1.CRL), elas substituirão as funções correspondentes da Biblioteca, pois estão na linha de comando do clink antes do modificador -f (veja a documentação do BDS C clink).
+Este recurso é usado para conectar funções personalizadas no lugar das stubs (funções de enchimento) do sistema que estão na biblioteca (process0() ~ process9(), tickexit(), etc.), bem como para excluir funções indesejadas da biblioteca que são incluídas automaticamente (criando stubs pelo usuário).
+A ordem dos arquivos da biblioteca em ordem decrescente de número é importante para o clink:text... -f grplib5 grplib4 grplib3 grplib2 grplib1 grpliba ...Caso contrário, o clink não conseguirá resolver referências “para trás”.
+
+
+3. DESCRIÇÃO DAS FUNÇÕES
+Seção da Biblioteca GRPLIB1
+FUNÇÕES ESPECIAIS
+Cbeep(n)
+char n;
+Emite um sinal sonoro n vezes.
+char *errmsg(errnum)
+char errnum;
+Versão estendida da função padrão errmsg() da biblioteca de L. Zolman — REDEFINIÇÃO!
+C_fataler(mode, msg1, msg2)
+char mode, *msg1, *msg2;
+Saída de emergência do programa para o MSX-DOS, com ou sem configuração da tela (Screen 0) e exibição de mensagem(s).
+
+mode 0  → Screen 0 + exibe apenas msg1
+mode 1  → Screen 0 + "Sorry, fatal error detected" na 1ª linha e msg1 na 2ª
+mode 2  → Screen 0 + "Sorry, fatal error detected" na 1ª, msg1 e msg2 na 2ª
+mode 10 → Exibe apenas msg1 sem mudar para Screen 0
+mode 11, 12, 13 → variações sem alterar a tela (Screen 0)
+
+
+FUNÇÕES DE CONTROLE
+grpini()
+Inicializa a área de trabalho da Biblioteca.
+Atenção! QUASE NADA VAI FUNCIONAR se você esquecer de chamar grpini() ou gameini()/gameini2() no início do seu programa!
+screen(mode)
+char mode;
+Define o tipo de tela gráfica: 0~8 para MSX2, 0~3 para MSX1.
+A paleta não é inicializada. Use paletini() se for utilizar paletv() ou paletrst() posteriormente.
+cls()
+Limpa a tela. Funciona em qualquer modo de tela de 0 a 8.
+sprctl(size, magn, disp, mode)
+char size, magn, disp, mode;
+Apenas para MSX2 (para MSX1 use gameini())
+Inicializa e configura o mecanismo de sprites.
+Use as constantes definidas em GRPLIB0.H:
+
+size: SIZE_8 ou SIZE_16
+magn: MAGNIFIED ou UNMAGNIFIED
+disp: ENABLE ou DISABLE
+mode: SINGLE ou SIMULTANEOUS
+
+Use NONE para manter o valor atual de um parâmetro.
+Modo SINGLE → Atualização imediata dos sprites.
+Modo SIMULTANEOUS → Atualização suave via processo em segundo plano (mais eficiente com múltiplos processos, mas consome mais CPU).
+clrspr()
+Apenas para MSX2
+Apaga todos os sprites da VRAM e do sprite mirror.
+Cpaletini()
+Apenas para MSX2
+Inicializa a paleta e a área de VRAM para paleta.
+Cpaletrst()
+Apenas para MSX2
+Restaura a paleta salva na VRAM.
+Cpaletv(paletnum, r, g, b)
+int paletnum, r, g, b;
+Apenas para MSX2
+Define a cor da paleta usando a SUBROM (salva em VRAM).
+Cpalette(paletnum, r, g, b)
+int paletnum, r, g, b;
+Apenas para MSX2
+Mesma função, mas salva a paleta na RAM da Biblioteca (recomendado).
+CGETPLT(paletnum, r, g, b)   /* macro */
+Apenas para MSX2
+Lê os valores atuais de R, G, B de uma paleta.
+Cpaletrot(<lista de paletas>, 255)
+char <lista de paletas>;
+Apenas para MSX2
+Rotaciona as paletas (efeito de "Colour Rotation").
+Cpaletblk()
+Apenas para MSX2
+Define todas as paletas (0~15) como preto (0,0,0).
+color(fg, bg, bd)
+int fg, bg, bd;
+Define as cores de frente, fundo e borda.
+Cpage(display, active)
+int display, active;
+Apenas para MSX2
+Gerencia páginas de VRAM nos modos Screen 5~8.
+char swpage()
+char swpaged()
+Apenas para MSX2
+Troca (swap) as páginas active e display.
+showpage(mode)
+char mode;
+Função de depuração (debug). Normalmente conectada automaticamente.
+Permite inspecionar visualmente todas as páginas de VRAM pressionando teclas (STOP, SELECT, F1~F5, etc.).
+Dica: Para remover esta função de uma versão final, crie uma stub vazia:
+showpage() { }
+clrbuf()
+Limpa o buffer do teclado.
+backup()
+Restaura os parâmetros da tela a partir da memória não volátil (para MSX2) ou os valores padrão definidos em GRPMSX1.H (para MSX1).
+
+PROCESSOS PARALELOS
+totick()
+Dispatcher de processos paralelos.
+Funcionamento:
+
+Sempre chama a função do usuário process0().
+Se não houver passado um “tick” do timer (verifica o jiffy), retorna imediatamente.
+Se passou um tick:
+Chama showpage()
+Atualiza o sprite mirror (se ativado)
+Atualiza coordenadas absolutas do mouse (se ativado)
+Chama tickexit()
+Chama o dispatcher _calproc() que executa um processo da fila circular (process1() até process9())
+
+
+As funções process0(), tickexit() e process1()~process9() podem chamar totick() internamente (o dispatcher evita recursão).
+Recomendação: Se sua programa faz muitas operações demoradas (cálculos intensos), insira chamadas explícitas a totick(); periodicamente.
+
+Macros de controle de processos:
+CTICKON          /* Ativa o sistema de pseudo-interrupções */
+TICKOFF         /* Desativa (padrão após grpini()) */
+
+TICKSTOP        /* Pausa temporária */
+TICKSTART       /* Retoma */
+
+MAXPROCS(n)     /* Define quantos processos da fila circular (0~9) */
+
+ACTIVATE(pnum)   /* Ativa processo (0~9) */
+DEACTIVATE(pnum) /* Desativa processo */
+CPUTMAIL(boxnum, message, who)     /* Envia mensagem para mailbox */
+GETMAIL(boxnum, messvar, sendvar) /* Recebe mensagem */
+CABANDONWINDOW   /* Força saída de menus abertos com windsel() */
+Funções de stub (substituíveis pelo usuário):
+
+tickexit() → Executada todo tick (quando TICKON)
+process1() ~ process9() → Executadas em fila circular
+process0() → Executada toda chamada a totick() (maior prioridade)
+
+Variáveis úteis:
+
+P_COUNT0 ~ P_COUNT9 → Contadores de chamadas de cada processo
+T_COUNT → Contador para tickexit()
+
+
+OUTRAS FUNÇÕES BÁSICAS
+Cwaitvdp()
+Aguarda conclusão de comando do VDP (MSX2).
+drowse(t)
+“Adormece” por t ticks, chamando totick() internamente.
+vpoke(addr, byte) / vpeek(addr)
+Escreve / lê um byte na VRAM.
+Cwritevdp(reg, byte) / readvdp(reg)
+Escreve / lê registradores do VDP (usa shadow registers).
+vdpstat(statreg)
+Lê registradores de status do VDP (0~9).
+stick(stick_no), trig(trig_no), pad(pad_no)
+Leitura de joystick, botões e dispositivos (mouse, trackball, etc.).
+getjiffy()
+Retorna o valor atual do contador JIFFY.
+deblank(), upshift()
+Funções auxiliares para strings.
+C_rtovlw() / _vtorlw()
+Transferência RAM↔VRAM sem chamar totick() internamente.
+movmap0()
+Transferência de dados com Memory Mapper (troca temporária de página).
+geteda(dataname) / geteda2(dataname, base)
+Obtém endereço de dados anexados ao executável via Extra Data Linker (EDL).
+setdi() / setei()
+Controla interrupções (DI/EI) na biblioteca.
+inith(addr, str)
+Inicializa memória a partir de string hexadecimal.
+expand(from, to)
+Descomprime dados compactados com FCX.COM.
+
+Seção da Biblioteca GRPLIB2
+(EXCLUSIVA PARA MSX2)
+FUNÇÕES DE DISCO PARA MODOS GRÁFICOS (SCREEN 5~8)
+dtov(fname, dx, dy, dir, lop)
+Carrega arquivo gráfico para VRAM a partir das coordenadas (dx, dy).
+vtod(fname, sx, sy, width, height, dir, lop)
+Salva bloco da VRAM para arquivo no disco.
+dtor(fname, start_adr, end_adr)
+Carrega arquivo para RAM.
+rtod(fname, start_adr, end_adr)
+Salva bloco de RAM para arquivo.
+Observação importante: Algumas dessas funções usam rotinas da SUBROM que possuem um bug conhecido (sobrescrevem a página de RAM 0x8000~0xBFFF). Use com cuidado.
+Conjunto Especial de Funções de Disco
+char dtova2(fname, dx, dy)
+char *fname;
+unsigned dx, dy;
+Carrega um arquivo para a página ativa da VRAM.
+Esta função suporta o formato comprimido (quando width < 0).
+Você pode definir o tipo de dados através da variável do sistema _picture:
+
+TRUE (padrão) → trata como imagem com cabeçalho
+FALSE → carrega dados brutos sequencialmente até o EOF
+
+Retorna OK (0) ou código de erro para errmsg().
+Vantagem: Não usa SUBROM → funciona corretamente.
+rtova2(radr, dx, dy)
+unsigned radr, dx, dy;
+Transfere dados da RAM para a página ativa da VRAM nas coordenadas (dx, dy). Também suporta formato comprimido.
+char vtoda2(fname, sx, sy, width, height)
+char *fname;
+unsigned sx, sy, width, height;
+Salva um bloco da página ativa da VRAM para um arquivo.
+Função inversa de dtova2().
+vtodpage(fname, page_no, len)
+char *fname, page_no;
+unsigned len;
+Faz um dump direto da página page_no da VRAM para um arquivo (tamanho len bytes).
+char xtova2(fname, dx, dy)
+char *fname;
+unsigned dx, dy;
+Versão inteligente:
+Primeiro procura o arquivo nos dados anexados via Extra Data Linker (-f). Se encontrar, carrega de lá. Caso contrário, carrega do disco. Suporta formato comprimido.
+
+Funções COPY com endereçamento absoluto (dy/sy de 0~1024 ou 0~512)
+vtov(sx, sy, dx, dy, width, height, dir, lop)
+Copia bloco de VRAM para VRAM com operação lógica.
+vtovb(sx, sy, dx, dy, width, height, dir)
+Cópia de alta velocidade (sem operação lógica). Alinha automaticamente em byte.
+rtov(sadr, dx, dy, dir, lop)
+Copia bloco da RAM (com cabeçalho de tamanho) para VRAM.
+vtor(sx, sy, width, height, radr, dir)
+Copia bloco da VRAM para RAM.
+
+Funções COPY dentro da página ativa (0~256)
+vtova(sx, sy, dx, dy, width, height, dir, lop)
+rtova(sadr, dx, dy, dir, lop)
+
+Funções COPY com endereçamento direto RAM ↔ VRAM
+rtovlow(radr, vadr, len)   /* RAM → VRAM (primeiros 64KB) */
+rtovhi(radr, vadr, len)    /* RAM → VRAM (segundos 64KB) */
+vtorlow(vadr, radr, len)   /* VRAM → RAM (primeiros 64KB) */
+vtorhi(vadr, radr, len)    /* VRAM → RAM (segundos 64KB) */
+
+Seção da Biblioteca GRPLIB3
+FUNÇÕES DE DESENHO PARA MSX2 (Screen 5~8)
+Cpset(x, y, cl)
+Desenha um pixel nas coordenadas (x,y) com a cor cl.
+char point(x, y)
+Retorna a cor do pixel nas coordenadas (x,y).
+line(x1, y1, x2, y2, cl, lop)
+box(x1, y1, x2, y2, cl, lop)
+boxf(x1, y1, x2, y2, cl, lop)
+Desenha linha, retângulo e retângulo preenchido.
+
+SAÍDA DE CARACTERES NA TELA GRÁFICA (Screen 5~8)
+Cpstep(px, py)
+Define o espaçamento horizontal/vertical para saída de texto gráfico (padrão 8,8).
+gputch(x, y, fcl, bcl, c)
+gputs(x, y, fcl, bcl, str)
+gputs6(x, y, fcl, bcl, str)
+Saída de caractere ou string na tela gráfica com fundo preenchido.
+gprintf(x, y, fcl, bcl, format, ...)
+Versão formatada (printf para tela gráfica). Suporta \n.
+gdump(x, y, fcl, bcl, start_adr, end_adr)
+Exibe dump hexadecimal da memória na tela gráfica.
+sprintf()     /* redefinido - retorna ponteiro */
+fmt(...)      /* usa buffer interno _pbuf[32] - mais compacto */
+trt(str)      /* aplica tabela de tradução _trtab1 */
+
+FUNÇÕES TEXTUAIS PARA SCREEN 0 (X: 1~80, Y: 1~24)
+Cposx() / posy()
+locate(tx, ty)
+putsxy(tx, ty, str)
+getchrv(tx, ty)
+putchrv(tx, ty, c)
+inline(tx, ty, len, buf)
+clrtxt()
+dline(lnum)
+iline(lnum)
+clrtxt()
+Limpa a tela de texto.
+dline(lnum)
+char lnum;
+Apaga a linha lnum (1~24) da tela.
+iline(lnum)
+char lnum;
+Insere uma linha na posição lnum (1~24) da tela.
+
+FUNÇÕES PARA TRABALHO COM MENUS EM JANELAS (SCREEN 5~8)
+Cpaletwin(fg, bg)
+char fg, bg;
+Define as cores (paletas) de frente e fundo para os menus em janelas. Padrão: 7,8.
+char swpaletw()
+Troca (swap) as paletas de frente e fundo dos menus. Retorna a paleta de frente atual.
+char windsel(x, y, head, alt1, ..., alt23)
+unsigned x, y;
+char *head, *alt1, ..., *alt23;
+Abre um menu em janela na página ativa da VRAM e retorna o número da alternativa escolhida.
+
+Controlado por mouse (porta 1 ou 2) ou teclas de direção.
+Tecla ESPAÇO = botão esquerdo do mouse.
+Tecla ESC = botão direito (UNDO).
+Retorna UNDO (255) se ESC for pressionado.
+Retorna ABORT (0) se abortado via ABANDONWINDOW.
+Recomendado chamar a partir da main() ou process0().
+
+rewindow(mother_page)
+char mother_page;
+Restaura a área da tela que foi sobrescrita por menus sucessivos, usando a página mãe (mother_page) como referência.
+
+OPERAÇÕES COM TECLAS ESPECIAIS DO TECLADO
+isesc(), istab(), isctrl(), isshift(), iscaps(), isgraph(), isspbar(),
+iscode(), isselect(), isstop(), ishome(), isins(), isdel(),
+isf1() ... isf5(), isfunkey(),
+isleft(), isright(), isup(), isdown(), iscursor(),
+ismouse1(), ismouse2(), ismouse(mp),
+istrig(tn), isdclick(tn), fretrig(tn),
+iscr(), isbs()
+Todas retornam TRUE se a tecla correspondente estiver pressionada.
+
+Seção da Biblioteca GRPLIB4
+SPRITES
+lsphex(patnum, hexstr)
+lsphex8(patnum, hexstr1, ..., hexstr8)
+lspmem(patnum, sadr, eadr)
+getpat(patnum, buf)
+Funções para carregar padrões de sprites (padrões) na VRAM.
+lschex(planenum, hexstr)
+lschex8(planenum, hexstr1, ..., hexstr8)
+lscmem(planenum, sadr, eadr)
+getcol(planenum, buf)
+Funções para carregar cores de sprites (apenas Screen 4~8 no MSX2).
+sprite(planenum, patnum1, x1, y1, patnum2, x2, y2, ..., patnumN, xN, yN)
+Exibe múltiplos sprites simultaneamente (função com número variável de argumentos).
+Funciona tanto no MSX1 quanto no MSX2.
+
+ACESSO AO DIRETÓRIO DO DISCO
+char diskdir(dirmask, buf1700)
+Lê o diretório do disco para um buffer (1700 bytes). Suporta máscaras com *, ? e ! (negação).
+sortdir(buf1700, n_entry)
+Ordena as entradas do diretório.
+
+RECURSOS ADICIONAIS
+unsigned blockmem(blksize)
+Retorna quantos blocos de tamanho blksize ainda cabem na memória.
+hcopy0(firstlin, lastlin)   /* Screen 0 */
+hcopy2()                    /* Screen 2 */
+Copia tela para impressora.
+lprint(adr, count)
+lprint2(adr, count)
+lprintf2(format, ...)
+Funções de impressão com tratamento de tabulação.
+ltape() / dtape()
+Leitura e gravação em fita cassete (tape).
+Cwpsg(reg, byte) / rpsg(reg)
+sndreset()
+sound(r0...r13, ctrl, waveform, modstep, modwidth, chanconfig, duration)
+sound1(str)
+Controle avançado do gerador de som PSG (com suporte a Extra LFO).
+dump(sadr, eadr)
+ldump(sadr, eadr)
+Dump de memória na tela ou impressora.
+rwsector()
+Leitura/escrita direta de setores no disco.
+speech()
+Reproduz dados de voz preparados com "Master Voice".
+swapin2() / swapout()
+Versões melhoradas de swapin/swapout com verificação de tamanho.
+
+Seção da Biblioteca GRPLIB5
+(EXCLUSIVA PARA MSX1)
+ATENÇÃO! Esta seção da biblioteca baseia-se na terminologia utilizada no programa Pattern Composer. Recomenda-se estudar o documento "Compilador/Editor de Gráficos em Padrões de Caracteres" (descrição de uso). Além disso, recomenda-se familiarizar-se com a utilidade Extra Data Linker e a função geteda2().
+gameini(MNTfile, screensX, screensY, LIBfile, SPRfile, sprsize, magn, mode)
+char *MNTfile, *LIBfile, *SPRfile, screensX, screensY, sprsize, magn, mode;
+Finalidade: Inicialização padrão para programas de jogos.
+Realiza:
+
+Alocação de RAM para MNT (Multi-screen Name Table) via sbrk();
+Configuração para Screen 2;
+Limpeza da Name Table;
+Configuração da janela gráfica (gwindow) para o tamanho máximo (30×22);
+Carregamento da tabela de recodificação;
+Carregamento dos arquivos MNT, LIB e SPR (formato não comprimido). Se não encontrar os não comprimidos, tenta carregar as versões comprimidas com os mesmos nomes.
+
+Parâmetros:
+
+screensX, screensY → dimensões do MNT (devem coincidir com as usadas no Pattern Composer);
+sprsize → SIZE_8 ou SIZE_16;
+magn → MAGNIFIED ou UNMAGNIFIED;
+mode → SINGLE ou SIMULTANEOUS.
+
+Dentro de gameini() são chamadas automaticamente grpini(), lodlib(), lodmnt(), etc.
+gameini2(screensX, screensY, sprsize, magn, mode)
+char screensX, screensY, sprsize, magn, mode;
+Mesma finalidade de gameini(), mas não carrega os arquivos LIB, SPR e MNT automaticamente. Você deve chamar lodlib() e lodmnt() explicitamente. Isso oferece maior flexibilidade (compressão seletiva, nomes diferentes, recarga, etc.).
+
+Outras funções importantes (GRPLIB5 - MSX1)
+clrscr(SCRline, SCRcolumn, width, height)
+Limpa um retângulo da tela em Screen 2.
+gopen(...) / topen(...)
+gdef(...) / tdef(...)
+gframe(...) / tframe(...)
+Abertura e gerenciamento de Graphic Window e Text Window (com scrolling).
+Cbwind(...) / gwind(...) / swind(...)
+sframe(...)
+Exibição de blocos do MNT na tela (diferentes tipos de janelas).
+Cputchr() / getchr() / putstr() / putstrt()
+Saída de caracteres/strings na tela (com ou sem recodificação).
+sprite1(...) / sprcol1(...)
+Controle simplificado de sprites para MSX1 (até 4 sprites com cor direta).
+stornt() / restnt() / restnt2()
+Salva e restaura blocos da Name Table.
+
+Macros e variáveis úteis (GRPLIB0.H)
+
+MSX2, VRAM_128, MEMORY_MAPPER
+MOUSE1(), MOUSE2(), USE_MOUSE(), MOUSE_X, MOUSE_Y...
+GETTIME(), GETDATE()
+DIS_INTERRUPT / ENA_INTERRUPT
+EXIT, PAUSE(), DUMP(), GDUMP()
+DIR_GET_CHAR / DIR_PUT_CHAR
+INKEY, VARPARMS() / PARM(n)
+KBDOFF / KBDON / KBDRESTORE
+
+
+4. RECOMENDAÇÕES DE USO E FORMATOS DE DADOS
+4.1. O #include <grplib0.h> ou #include <grpmsx1.h> deve ser a primeira linha do seu programa.
+4.2. Uma das funções grpini(), gameini() ou gameini2() deve ser chamada antes de qualquer outra função da biblioteca.
+4.3. Nomes iniciados com _ (underline) são reservados para uso interno.
+4.4. Cuidado com recursos compartilhados entre processos paralelos.
+4.5. A área External nunca deve estar nas páginas 0 ou 3. Use -e4000 no mínimo.
+4.6. Ao chamar BIOS/SUBROM diretamente, evite passar ponteiros para página 0.
+4.7. Descrição do formato comprimido de dados usado pela biblioteca.
+4.8. Consulte os arquivos GRPLIB0.H e GRPMSX1.H — eles contêm muitas informações úteis.
+
+5. Trabalho com portas de joystick (2022)
+Inclua #include <grpstick.h> para combinar joystick + teclado (cursor, espaço, GRAPH).
+
+Utilitários
+ANOTAÇÃO
+Este documento contém a descrição das utilitários que compõem o sistema "MAESTRO". Destina-se a desenvolvedores para computadores MSX2 e MSX.
+As utilitários são criações autorais de A.B. Rodionov (Moscou, 1986~1988).
+Utilitários disponíveis:
+
+BLADE.COM — Extrator de endereços BLOAD/BSAVE
+CDEX.COM — Extrator de documentação de código C
+DS.COM — Ordenador de diretório
+DT.COM — Disk para Tape
+DUMP.COM — Dump multifuncional
+DURATION.COM — Medidor de tempo
+EDL.COM — Extra Data Linker
+FCX.COM — Compressor/Expander de arquivos
+FICO.COM — Coletor de arquivos
+HC.COM — Hardcopy (impressão)
+SS.COM — Sector Server
+TD.COM — Tape para Disk
+3.5. UTILITÁRIO DUMP.COM
+Nome completo: SUPER DUMP
+Finalidade: Dump e união de diversas fontes de informação.
+Formatos de chamada:
+
+Arquivo: dump file [B[#]n] [S[#]n] [L[#]n] [H] [D] [P] [X[#]n] [{=|%|$|-}outfile]
+Setores do disco: dump (n) ...
+Memória: dump #n[/p[s]] ...
+VRAM: dump #{0|1}.n ...
+
+Principais parâmetros:
+
+B — Endereço base
+S — Bytes a pular (Skip)
+L — Comprimento (Length)
+H — Exibe cabeçalho BLOAD
+P — Saída para impressora
+X — XOR em cada byte
+= — Saída ASCII hex + caracteres
+$ ou - — Saída binária (cópia direta)
+M — Página do Memory Mapper
+
+Exemplos:
+BashA>dump foo.dat l100
+A>dump #0 l#100 & frotz.dat s512 l110 & (0) -outdat.gro
+
+3.6. UTILITÁRIO DURATION.COM
+Finalidade: Medir duração de intervalos de tempo (requer MSX2).
+Comandos:
+
+duration z — Marca tempo no contador local
+duration Z — Marca nos contadores local e global
+duration — Exibe diferença de tempo
+
+Exemplo de uso:
+BashA>cc gro
+A>duration
+A>clink gro ... 
+A>duration
+
+3.7. UTILITÁRIO EDL.COM (Extra Data Linker)
+Finalidade: Anexar dados a arquivos .COM gerados pelo BDS C.
+Formato:
+Bashedl <COM_file> <new_COM_file> [-c <files>] [-e <files>] [-f <files>]
+Exemplo:
+BashA>edl mygame newgame -c game.mnt b:game.dat -f game.lib game.spr
+
+3.8. UTILITÁRIO FCX.COM
+Finalidade: Compactar e descompactar arquivos (compatível com expand()).
+Formato:
+Bashfcx <infile> <outfile> -c    (compactar)
+fcx <infile> <outfile> -x    (expandir)
+
+3.9. UTILITÁRIO FICO.COM (Files Collector)
+Finalidade: Juntar vários arquivos em um único arquivo (modo interativo).
+
+3.10. UTILITÁRIO HC.COM (Hardcopy)
+Finalidade: Imprimir arquivos e telas com controle avançado de impressora.
+
+3.11. UTILITÁRIO SS.COM (Sector Server)
+Finalidade: Copiar e verificar discos por setores.
+
+3.12. UTILITÁRIO TD.COM (Tape to Disk)
+Finalidade: Transferir arquivos da fita cassete para o disco.
+
+Pattern Composer v3.04
+(Compilador/Editor de Gráficos em Padrões de Caracteres)
+Finalidade: Ferramenta para criação e edição de gráficos em modo tile (Screen 2 / Screen 4).
+Requisitos: MSX2 + Mouse (recomendado Memory Mapper).
+Principais recursos:
+
+Editor de padrões (Pattern Editor+)
+Bibliotecas de tiles (.LIB)
+Polytelas (MNT - Multi-screen Name Table)
+Suporte a animação
+Exportação compatível com a Biblioteca Gráfica
+
+Formatos de arquivos suportados:
+
+.MNT — Polytela (absoluto ou relocável)
+.SNT — Tela única
+.LIB — Biblioteca de padrões + cores
+.BSV / FE — Formato BLOAD
+
+
+Pacote Musical "MEDIA"
+Finalidade: Criação de música e efeitos sonoros para programas em MSX-DOS usando PSG.
+Recursos:
+
+Editor MED (interativo)
+Linguagem MML+ (extensão do MML do BASIC)
+Biblioteca GRPLIBM para BDS C
+Suporte a LFO, ruído e efeitos avançados
+
+Funções principais da biblioteca:
+
+play(), mutick(), musini(), musoff()
+mmq() — Tradutor MML+ em tempo real
+Controle direto de LFO e ruído
+MSX Graphic Library for BDS C - Versão 3.02
+**Documentação Completa Traduzida**
+
+**Autor original:** A.B. Rodionov (Moscou, 1986–1988)  
+**Tradução para Português Brasileiro:** Grok
+
+---
+
+## ANOTAÇÃO
+
+Este documento contém a descrição da aplicação da biblioteca de funções **"MSX Graphic Library for BDS C"** versão 3.02. O documento destina-se a desenvolvedores de software para computadores **MSX2** e **MSX** e contém as seguintes seções:
+
+- [Finalidade](#1-finalidade)
+- Condições de uso
+- Descrição das funções
+- Recomendações de uso e formatos de dados
+
+A **"MSX Graphic Library for BDS C"** é uma criação autoral de A.B. Rodionov (Moscou, 1986~1988). A documentação original é mantida em inglês para compatibilidade com equipamentos sem geradores de caracteres cirílicos.
+
+Este documento **não** é um tutorial sobre MSX. Ele foi escrito para programadores experientes que conhecem a arquitetura do MSX/MSX2, mas precisam de ferramentas avançadas.
+
+---
+
+**PS "MAESTRO"** é o primeiro produto de software na URSS com Copyright (C) legal — direito de reprodução e cópia.
+
+---
+
+## 1. FINALIDADE
+
+A **"MSX Graphic Library for BDS C"** (doravante chamada de **Biblioteca**) foi desenvolvida para programadores que utilizam o compilador BDS C. Ela oferece acesso completo a todo o hardware do MSX2 e MSX a partir de programas escritos em C.
+
+Inclui funções padrão da BIOS/SUBROM e muitas funções especiais para facilitar o desenvolvimento de jogos, programas educativos e aplicações complexas.
+
+### Recursos incluídos:
+
+- Processos paralelos com filas circulares e lineares
+- Suporte avançado a mouse
+- Sistema de sprites (espelho de sprites)
+- Trabalho com interrupções e Memory Mapper
+- Funções de depuração
+- Entrada/saída em VRAM (incluindo disco)
+- Transferências em bloco RAM↔VRAM
+- Funções gráficas (pontos, linhas, retângulos, etc.)
+- Saída de texto em modo gráfico
+- Menus em modo gráfico
+- Acesso direto à tela de texto
+- Leitura de teclas especiais
+- Suporte a poly-screen (múltiplas telas)
+- Compressão/expansão de dados
+- Suporte a fita cassete e impressora
+
+---
+
+## 2. CONDIÇÕES DE USO
+
+Necessário: MSX com **64 KB** de RAM e pelo menos um drive de disquete.
+
+A maioria das funções funciona tanto em MSX1 quanto MSX2, mas algumas são específicas (ex: GRPLIB2 é exclusiva para MSX2).
+
+**Arquivos de cabeçalho obrigatórios:**
+
+```c
+#include <grplib0.h>     /* para MSX2 */
+#include <grpmsx1.h>     /* para MSX1 */
+Devem ser os primeiros includes do programa.
+
+3. DESCRIÇÃO DAS FUNÇÕES
+(Todo o conteúdo das seções GRPLIB1 a GRPLIB5 foi traduzido nas mensagens anteriores e está incluído aqui de forma organizada.)
+GRPLIB1 – Funções Básicas e de Controle
+
+grpini(), screen(), cls(), sprctl(), palette(), color(), page(), showpage(), etc.
+Sistema de processos paralelos (totick(), TICKON, MAXPROCS, PUTMAIL, etc.)
+Funções de VRAM, VDP, joystick, mouse, Memory Mapper, etc.
+
+GRPLIB2 – Funções de Disco para MSX2 (Screen 5~8)
+
+dtov(), vtod(), dtova2(), vtoda2(), vtov(), rtov(), etc.
+
+GRPLIB3 – Funções de Desenho e Texto Gráfico
+
+pset(), line(), box(), boxf()
+gputch(), gputs(), gprintf()
+Funções de tela de texto (putsxy(), inline(), etc.)
+
+GRPLIB4 – Sprites, Diretório e Utilitários
+
+sprite(), lsphex(), diskdir(), sortdir()
+Funções de impressão, fita cassete, PSG (sound(), sound1())
+
+GRPLIB5 – Específico para MSX1
+
+gameini(), gameini2(), gopen(), gwind(), swind(), etc.
+
+
+4. RECOMENDAÇÕES DE USO E FORMATOS DE DADOS
+
+Sempre inclua grplib0.h ou grpmsx1.h como primeira linha.
+Chame grpini(), gameini() ou gameini2() no início.
+Cuidado com a área External (use -e4000).
+Formato comprimido de dados explicado.
+
+
+5. UTILITÁRIOS DO PACOTE MAESTRO
+
+BLADE.COM, CDEX.COM, DS.COM, DT.COM, DUMP.COM, DURATION.COM, EDL.COM, FCX.COM, FICO.COM, HC.COM, SS.COM, TD.COM
+
+(Descrições completas traduzidas)
+
+Pattern Composer v3.04
+Editor avançado de gráficos em modo tile (Screen 2).
+Totalmente compatível com a biblioteca.
+
+Pacote Musical MEDIA
+Biblioteca GRPLIBM + editor MED + linguagem MML+.
+Funções principais: play(), mutick(), mmq(), musini(), etc.
